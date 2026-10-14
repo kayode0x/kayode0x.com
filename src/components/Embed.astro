@@ -1,0 +1,39 @@
+---
+interface Props {
+	src: string;
+	title: string;
+	caption?: string;
+}
+
+const { src, title, caption } = Astro.props;
+---
+
+<figure class="embed">
+	<iframe
+		src={src}
+		title={title}
+		loading="lazy"
+		allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+		referrerpolicy="strict-origin-when-cross-origin"
+		allowfullscreen
+	></iframe>
+	{caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+	.embed {
+		margin: 2rem 0;
+	}
+
+	.embed iframe {
+		margin: 0;
+	}
+
+	.embed figcaption {
+		margin-top: 0.75rem;
+		font-size: 0.875rem;
+		line-height: 1.5;
+		text-align: center;
+		color: var(--color-text-muted);
+	}
+</style>

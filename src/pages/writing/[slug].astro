@@ -296,6 +296,17 @@ function formatDate(date: Date): string {
 			margin: 2rem 0;
 		}
 
+		.article-content :global(iframe) {
+			display: block;
+			width: 100%;
+			height: auto;
+			aspect-ratio: 16 / 9;
+			border: 1px solid var(--color-border);
+			border-radius: 8px;
+			background: var(--color-bg-secondary);
+			margin: 2rem 0;
+		}
+
 		.article-content :global(hr) {
 			margin: 3rem 0;
 			border: none;

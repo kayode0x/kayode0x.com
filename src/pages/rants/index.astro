@@ -1,9 +1,9 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import SEO from '../../components/SEO.astro';
+import { getCollection } from 'astro:content';
 import DecisionCard from '../../components/DecisionCard.astro';
 import PageStats from '../../components/PageStats.astro';
-import { getCollection } from 'astro:content';
+import SEO from '../../components/SEO.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
 import { pagesConfig } from '../../pages.config';
 
 const allRants = await getCollection('rants');
@@ -29,7 +29,7 @@ const totalRants = sortedRants.length;
       <p class="page-intro">
         {pagesConfig.rants.intro}
       </p>
-      <PageStats text={`${totalRants} rants documented`} />
+      <PageStats text={`${totalRants} rant${totalRants !== 1 ? 's' : ''} documented`} />
     </header>
 
     {sortedRants.length > 0 ? (
@@ -37,10 +37,10 @@ const totalRants = sortedRants.length;
         {sortedRants.map((rant) => (
           <DecisionCard
             title={rant.data.title}
-            slug={rant.id}
             context={rant.data.context}
             date={rant.data.date}
             tags={rant.data.tags}
+            path={`/rants/${rant.id}`}
           />
         ))}
       </div>
