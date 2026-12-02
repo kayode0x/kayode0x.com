@@ -1,0 +1,60 @@
+---
+title: "CAN / LIN Reverse Engineering on the W205"
+role: "Solo"
+year: 2026
+duration: "Aug 2026 – present"
+outcomeSummary: "Decoded how the AMG drive-mode buttons on a Mercedes W205 talk to the car across one LIN bus and two CAN buses, then injected button presses the car accepted. This is the groundwork for the steering wheel pods."
+status: "ongoing"
+statusNote: "The decode and in-car injection work is done and in use by the steering wheel pods. Coverage of other models and option buttons is still being added."
+featured: true
+order: 2
+overview: "The drive-mode buttons on a pre-facelift W205 sit on the center console. I wanted to know what happens between a button press and the car changing mode, so I could press those buttons from somewhere else. The work covered the console's LIN bus, the HMI CAN bus and a second body CAN bus, on my 2018 C63S and a 2017 C43, captured with SavvyCAN, a Saleae logic analyzer and LIN transceiver boards."
+problem: "There is no documentation for these buses and no 'set mode' command. Some frames are protected against forging, and simply replaying a logged button press from a laptop did nothing. I needed to find what the car would accept as a real press, figure out which module publishes it, and get it onto the bus with the right timing."
+constraints:
+  - "No documentation: every signal was found by pressing buttons and diffing captures"
+  - "Captures on a car I drive daily and a friend's car, so every change had to be reversible"
+  - "Three buses at different speeds, and transmitting at the wrong rate can freeze one"
+  - "Bench rigs behave differently from the car: modules without the rest of the network sit dormant"
+approach: "Capture first, then confirm by pressing one button at a time. I sniffed with SavvyCAN, then put the LIN bus and two CAN buses on one Saleae capture so all three shared a clock. On the bench I ran an ESP32 with a TJA1021 LIN transceiver against a spare console panel to learn how the panel behaves. That turned into a LIN man-in-the-middle that passed in the car, and later a CAN-side bridge that the steering wheel pods use."
+keyDecisions:
+  - decision: "One synchronized capture across all three buses"
+    reasoning: "With separate tools I couldn't tell which module published a frame or where it was forwarded. With all three buses on one clock, the order of events answered it directly."
+  - decision: "Emit inputs, read state"
+    reasoning: "Forging the car's state means fighting the module that owns it. Sending the same input a real button sends, then reading the car's own state back, lets the car keep its own logic and safety checks."
+  - decision: "Prove injection in the car before building on it"
+    reasoning: "Bench results misled me twice. The first in-car LIN injection was the gate for the whole project: if the real console controller rejected the frames, nothing else mattered."
+techStack:
+  - "SavvyCAN"
+  - "Saleae Logic 2 (LIN + 2× CAN on one capture)"
+  - "TJA1021 LIN transceiver boards"
+  - "SN65HVD230 CAN transceivers"
+  - "ESP32 / ESP32-C6 (ESP-IDF, TWAI)"
+  - "Python (capture decoding)"
+impact:
+  metrics:
+    - label: "In-car LIN injection"
+      value: "Every injected press accepted: zero bad checksums, zero missed responses"
+    - label: "Response timing vs the car's own master"
+      value: "6.26 ms typical, 6.45 ms worst case, inside a 10 ms slot"
+    - label: "Buses decoded"
+      value: "Console LIN, HMI CAN and a body CAN bus"
+  qualitative: "The decode is what the steering wheel pods run on: they change modes by emitting the console's button-press frame and reading the car's state frames back. It also turned up behaviour I'd have got wrong otherwise, like one drive mode being invisible on one of the buses."
+learnings:
+  - "Replay is not injection. Logged frames played back did nothing; the module that owns a frame decides whether a copy counts."
+  - "Timing matters as much as content: the man-in-the-middle had to be running before the console controller started polling, or the console gave up on the bus."
+  - "Not everything is on a bus. The console knob's rotation emits nothing on any of the three buses, so that feature was dropped instead of chased."
+relatedProjects:
+  - "steering-wheel-pods"
+---
+
+import Video from '../../components/Video.astro';
+
+{/* Add a "## Media" heading above the first video:
+<Video url="https://youtu.be/VIDEO_ID" title="..." caption="..." />
+*/}
+
+## In-car injection
+
+The first in-car test put an ESP32 man-in-the-middle between the real console controller and its button panels. Every physical press passed through, and every injected press (start/stop, mode up and down, manual, suspension) was accepted by the real controller with zero checksum errors, answering in 6.26 ms against a 10 ms slot. The steering wheel pods later moved to a bridge on the CAN side, which needs two wires instead of a cut LIN bus. More on that in [the pods project](/projects/steering-wheel-pods).
+
+The frame-level map stays private: it's the base of a product I'm building.

@@ -44,6 +44,7 @@ const {
 	relatedProjects,
 	relatedWriting,
 	status,
+	statusNote,
 } = project.data;
 
 const statusConfig = {
@@ -117,6 +118,7 @@ const readingTime = formatReadingTime(calculateReadingTime(allText));
 				<span class="meta-item">{readingTime}</span>
 			</div>
 			<p class="outcome-summary">{outcomeSummary}</p>
+			{statusNote && <p class="status-note"><strong>Status:</strong> {statusNote}</p>}
 		</header>
 
 		<section class="case-study-section">
@@ -192,7 +194,7 @@ const readingTime = formatReadingTime(calculateReadingTime(allText));
 
 		{
 			Content && (
-				<section class="case-study-content">
+				<section class="case-study-content prose">
 					<Content />
 				</section>
 			)
@@ -272,6 +274,30 @@ const readingTime = formatReadingTime(calculateReadingTime(allText));
 			font-size: 1.125rem;
 			line-height: 1.6;
 			color: var(--color-text-secondary);
+		}
+
+		.status-note {
+			margin-top: 1rem;
+			font-size: 0.9375rem;
+			line-height: 1.6;
+			color: var(--color-text-secondary);
+			padding: 0.75rem 1rem;
+			border-left: 2px solid var(--color-accent);
+			background: var(--color-bg-secondary);
+			border-radius: 0 6px 6px 0;
+		}
+
+		.status-note strong {
+			color: var(--color-text);
+		}
+
+		.case-study-content :global(img) {
+			border-radius: 8px;
+			border: 1px solid var(--color-border);
+		}
+
+		.case-study-content :global(table) {
+			font-size: 0.9375rem;
 		}
 
 		.case-study-section {

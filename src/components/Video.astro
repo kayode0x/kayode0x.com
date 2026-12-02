@@ -1,0 +1,137 @@
+---
+/**
+ * Video Component
+ *
+ * Embeds a video from a normal share link, so MDX can use the URL as copied
+ * from the app instead of a hand-built embed URL.
+ *
+ * Supported:
+ * - YouTube: youtube.com/watch?v=ID, youtu.be/ID, youtube.com/shorts/ID (shorts render vertical)
+ * - TikTok: tiktok.com/@user/video/ID (vertical)
+ * - Instagram: instagram.com/p/ID, /reel/ID, /reels/ID (vertical)
+ *
+ * An unrecognised URL renders a plain link instead of a broken frame.
+ *
+ * @example
+ * <Video url="https://youtu.be/dQw4w9WgXcQ" title="Pods on the bench" caption="Bench run" />
+ */
+
+interface Props {
+	/** Share link to the video */
+	url: string;
+	/** Accessible title for the iframe */
+	title: string;
+	/** Optional caption under the video */
+	caption?: string;
+	/** Force orientation; by default inferred from the platform/link */
+	vertical?: boolean;
+}
+
+const { url, title, caption, vertical } = Astro.props;
+
+type Parsed = { src: string; vertical: boolean } | null;
+
+function parse(raw: string): Parsed {
+	let u: URL;
+	try {
+		u = new URL(raw);
+	} catch {
+		return null;
+	}
+	const host = u.hostname.replace(/^www\.|^m\./, '');
+	const parts = u.pathname.split('/').filter(Boolean);
+
+	if (host === 'youtu.be' && parts[0]) {
+		return { src: `https://www.youtube-nocookie.com/embed/${parts[0]}`, vertical: false };
+	}
+	if (host === 'youtube.com') {
+		if (parts[0] === 'shorts' && parts[1]) {
+			return { src: `https://www.youtube-nocookie.com/embed/${parts[1]}`, vertical: true };
+		}
+		if (parts[0] === 'embed' && parts[1]) {
+			return { src: `https://www.youtube-nocookie.com/embed/${parts[1]}`, vertical: false };
+		}
+		const v = u.searchParams.get('v');
+		if (v) return { src: `https://www.youtube-nocookie.com/embed/${v}`, vertical: false };
+	}
+	if (host === 'tiktok.com') {
+		const i = parts.indexOf('video');
+		if (i >= 0 && parts[i + 1]) {
+			return { src: `https://www.tiktok.com/embed/v2/${parts[i + 1]}`, vertical: true };
+		}
+	}
+	if (host === 'instagram.com') {
+		const i = parts.findIndex((p) => p === 'p' || p === 'reel' || p === 'reels');
+		if (i >= 0 && parts[i + 1]) {
+			return { src: `https://www.instagram.com/p/${parts[i + 1]}/embed`, vertical: true };
+		}
+	}
+	return null;
+}
+
+const parsed = parse(url);
+const isVertical = vertical ?? parsed?.vertical ?? false;
+---
+
+{
+	parsed ? (
+		<figure class:list={['video', { 'video--vertical': isVertical }]}>
+			<div class="video-frame">
+				<iframe
+					src={parsed.src}
+					title={title}
+					loading="lazy"
+					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+					referrerpolicy="strict-origin-when-cross-origin"
+					allowfullscreen
+				/>
+			</div>
+			{caption && <figcaption>{caption}</figcaption>}
+		</figure>
+	) : (
+		<p class="video-fallback">
+			<a href={url} target="_blank" rel="noopener noreferrer">
+				{title}
+			</a>
+		</p>
+	)
+}
+
+<style>
+	.video {
+		margin: 2rem 0;
+	}
+
+	.video-frame {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		border: 1px solid var(--color-border);
+		border-radius: 8px;
+		overflow: hidden;
+		background: var(--color-bg-secondary);
+	}
+
+	.video--vertical .video-frame {
+		aspect-ratio: 9 / 16;
+		max-width: 360px;
+		margin: 0 auto;
+	}
+
+	.video-frame iframe {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		margin: 0;
+	}
+
+	.video figcaption {
+		margin-top: 0.75rem;
+		font-size: 0.875rem;
+		line-height: 1.5;
+		text-align: center;
+		color: var(--color-text-muted);
+	}
+</style>

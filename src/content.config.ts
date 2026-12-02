@@ -64,6 +64,9 @@ const projectsCollection = defineCollection({
     
     /** Project status */
     status: z.enum(['completed', 'ongoing', 'archived']).default('completed'),
+
+    /** One plain line on where the project actually stands (shown under the title) */
+    statusNote: z.string().optional(),
     
     /** Custom sort order (lower numbers first) */
     order: z.number().optional(),

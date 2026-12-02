@@ -1,0 +1,60 @@
+---
+title: "GlowKit: BLE App for Automotive Ambient Lighting"
+role: "Solo"
+year: 2026
+outcomeSummary: "A React Native app that controls an aftermarket car ambient-lighting kit over Bluetooth LE, built on a protocol I reverse-engineered from the kit's own app."
+status: "ongoing"
+statusNote: "In progress. The app and its typed command layer work against the kit. The multi-module ESP32 network over RS485 is designed, not built."
+featured: false
+order: 3
+overview: "Aftermarket ambient-lighting kits come with apps that are slow and cluttered. GlowKit replaces the app: same hardware, a cleaner UI, saved themes and rules. The kit's Bluetooth protocol wasn't documented, so the first step was working out what the original app sends."
+problem: "No protocol documentation and no SDK. The only source of truth was the original app talking to the controller, so every command had to be captured, isolated and mapped by hand before the new app could send anything."
+constraints:
+  - "Undocumented BLE protocol, learned from captures only"
+  - "Must work with the kit as sold, no firmware changes on the controller"
+  - "Settings have to survive app restarts"
+approach: "I enabled Android's Bluetooth HCI snoop log, drove the original app through every control, and read the writes in Wireshark. Each command turned out to be a short frame written without response to one GATT handle. I mapped every command and effect ID, then wrote a typed command layer so the UI never builds raw bytes. App state lives in a Legend State store, persisted with MMKV."
+keyDecisions:
+  - decision: "A typed command layer between the UI and the bytes"
+    reasoning: "With 23 effects and a handful of commands, raw byte arrays in UI code would be a bug farm. Every command is a typed function that returns the exact frame, so a wrong parameter is a compile error."
+  - decision: "Legend State + MMKV for app state"
+    reasoning: "Fine-grained reactivity for a UI that updates on every slider move, and synchronous persistence so themes and last state are there at launch."
+techStack:
+  - "React Native / Expo"
+  - "TypeScript"
+  - "react-native-ble-plx"
+  - "Legend State, MMKV"
+  - "Wireshark, Android HCI snoop log"
+  - "ESP32, RS485 (module network, designed)"
+impact:
+  metrics:
+    - label: "Effects mapped"
+      value: "23 effect IDs, plus brightness, speed, power, static RGB and music mode"
+  qualitative: "The app controls the kit without the original app. The protocol work also showed what the kit can't do, like having no dedicated exit from music mode, which shaped the next step: an ESP32 module network I control end to end."
+learnings:
+  - "An HCI snoop log is the fastest way into a BLE device: the phone records exactly what the original app writes."
+  - "Map the whole command space before writing UI. Effect IDs turned out to be one contiguous range, which made the typed layer trivial."
+---
+
+import Video from '../../components/Video.astro';
+
+{/* Add a "## Media" heading above the first video.
+ <Video url="https://youtu.be/VIDEO_ID" title="GlowKit controlling the cabin lighting" caption="..." /> */}
+
+## The protocol
+
+Every command is one frame written without response to GATT handle `0x000c`:
+
+```
+7e ff [CMD] [PARAMS...] ef
+```
+
+| CMD | Meaning | Params |
+|---|---|---|
+| `01` | Brightness | `00`–`64`, then `00` normal / `01` music mode |
+| `02` | Effect speed | `00`–`64` |
+| `03` | Effect | effect ID `87`–`9d` (23 effects: jumps, gradients, flashes, breathe) |
+| `04` | Power | `00` off / `01` on (restores the last color) |
+| `05` | Static color | `03 RR GG BB` |
+
+Music mode has no command of its own: the app streams brightness frames with the music flag set, and stops to leave it.
