@@ -1,0 +1,102 @@
+---
+title: "Steering Wheel Drive-Mode Pods (Mercedes W205)"
+role: "Solo build: hardware, firmware, CAD"
+year: 2026
+duration: "Oct 2026 – present"
+outcomeSummary: "Two display pods on a W205 steering wheel that change the car's drive mode and options and show live engine data. The proof of concept ran on the road in a 2017 C43; production boards and housings are in fabrication."
+status: "ongoing"
+statusNote: "In progress, not shipped. The in-car proof of concept (dev boards, bench pods) changed modes and showed live data on a 2017 C43 in November 2026. The custom pod boards, the in-wheel controller and the dash-side gateway are ordered from JLCPCB; the steel pod arms are ordered; the housings are in fit-print iteration."
+featured: true
+order: 1
+overview: "Newer AMG Mercedes have drive-mode controls on the steering wheel. Pre-facelift W205 cars (2015–2018) have them only on the center console. This project adds two pods to the wheel: the right pod shows the current drive mode and changes it with a rotating ring, the left pod toggles options (exhaust, suspension, manual shifting, traction control, auto start/stop) and pages through live data like gear, rpm, temperatures and power. The pods have no processor of their own. One controller in the wheel drives both screens, and a gateway on the dash side talks to the car."
+problem: "The steering wheel has no path to the drive-mode logic. Drive mode and the options are console buttons, and the car exposes no 'set mode' command: the only way in is to press the buttons the way the console does, then read back what the car did. The wheel side is a sealed space behind the airbag with constant power, a few wires to the column and very little room, and any part on it has to survive a car interior and fit a wheel I can't modify much."
+constraints:
+  - "No set-mode command on any bus: a mode change is a sequence of synthesized button presses, confirmed by reading the car's own state"
+  - "The wheel and the dash side are separate: the wheel controller has no wiring to the bus that carries the console presses"
+  - "In-wheel controller limited to about 43 × 43 × 8 mm including its cover, behind the airbag"
+  - "Pod arm sheet metal limited to 2.0 mm: the steering-button cover has to clip over it"
+  - "Install without rewiring the wheel; ideally mount on and plug in"
+  - "Steering wheel power is constant, so everything in the wheel has to sleep until the car wakes"
+approach: "Three pieces. A gateway (ESP32-C6, two CAN controllers) bridges the car's CAN bus: it forwards traffic and adds button presses when a mode or option change is requested, then reads the car's own state to confirm. Mode changes are closed loop: press, wait for the car to report the new mode, repeat until the target is reached. A listen-only tap gives live values for the pods. The in-wheel controller (ESP32-S3) drives both pod screens over FPC cables, reads the ring and the buttons, and talks to the gateway over ESP-NOW. The housings and arms are modelled against 3D scans of the actual wheels and checked on the scan in a browser viewer before anything is printed."
+keyDecisions:
+  - decision: "Inject on the CAN side instead of cutting the console's LIN bus"
+    reasoning: "The first working version was a LIN man-in-the-middle between the console controller and its button panels, and it passed in the car. But it needs the LIN bus cut and four wire ends rejoined through the board. A bridge on the CAN side does the same job with two wires and lets the car keep its own LED and state logic."
+    alternatives:
+      - "LIN man-in-the-middle (built, passed in-car, kept as reference)"
+      - "Replaying logged CAN frames from a laptop (did not work)"
+  - decision: "Wireless link between the wheel and the dash"
+    reasoning: "The wheel's few wires to the column don't reach the bus that carries the console presses, and adding a harness through the clock spring isn't an install anyone wants. ESP-NOW broadcast on a fixed channel, with all state repeated on a timer and requests confirmed by the state that comes back, so a lost packet is never a stuck pod."
+  - decision: "Dumb pods: one controller drives both screens"
+    reasoning: "An MCU per pod means more boards to flash, more parts to replace and more cost per set. Both screens hang off one ESP32-S3 in the wheel over FPC cables, so a pod is a screen, a ring or buttons, and a small board with no firmware."
+    alternatives:
+      - "One MCU per pod with a UART link"
+  - decision: "Model everything against 3D scans of the real wheels"
+    reasoning: "Early prints fitted on screen and not on the wheel. I scanned the wheels, the OEM arms and covers, and review each part on the scan before printing. That moved fit problems from the printer to the viewer."
+techStack:
+  - "ESP32-S3 (in-wheel controller)"
+  - "ESP32-C6 (CAN gateway, two TWAI controllers)"
+  - "ESP-IDF, C"
+  - "LVGL 8"
+  - "ESP-NOW"
+  - "CAN, LIN"
+  - "GC9A01 / ST7789 IPS LCDs"
+  - "KiCad, JLCPCB PCBA"
+  - "3D scanning (Revopoint), Python CAD (trimesh, manifold)"
+  - "FDM printing, SLM 316L steel (pod arms)"
+impact:
+  metrics:
+    - label: "Mode change from the pod, in-car"
+      value: "~600 ms per step, 30+ requests, each landed on the requested mode"
+    - label: "Live data on the pods"
+      value: "Gear, rpm, oil / coolant / intake / outside temps, fuel, on the road"
+    - label: "Boards in fabrication"
+      value: "Pod boards (left, right), in-wheel controller (43 × 43 mm, 1.0 mm, ENIG), gateway"
+  qualitative: "The proof of concept drove the car from the wheel: the right pod's ring stepped through Eco, Comfort, Sport, Sport+ and Individual, the left pod toggled options, and both showed live data during a drive. Production hardware is being built now, sized from the scans."
+learnings:
+  - "Bench results can be wrong in a convincing way. On the bench the console controller sat dormant without the rest of the car's network and looked like it wasn't the bus master. In the car it was. Two masters on one LIN bus took the console down until I tested it in the car."
+  - "Check every bus speed with a logic analyzer first. One bus wasn't the speed I assumed, and an ESP32 at the wrong rate jammed it."
+  - "Anything that can press a car button needs safe defaults. A zero-initialised job struct sent a Comfort request at every boot; caught on the bench before it reached a car."
+  - "CAD that is right in one view can be wrong on the part. Housings extruded along the wheel axis looked fine and came out slanted against the pod face. The fix was building them square to their own face and only cutting the wheel side to the scan."
+relatedProjects:
+  - "w205-can-lin-reverse-engineering"
+---
+
+import { Image } from 'astro:assets';
+import Video from '../../components/Video.astro';
+import pflPod from '../../assets/projects/steering-pods/pfl-pod-on-scan.webp';
+import flIsland from '../../assets/projects/steering-pods/fl-island-on-scan.webp';
+
+## Media
+
+{/* Paste share links as they are; YouTube, TikTok and Instagram links all work:
+<Video url="https://youtu.be/VIDEO_ID" title="Pods changing drive modes in the C43" caption="..." />
+<Video url="https://www.tiktok.com/@kayode0x/video/VIDEO_ID" title="..." />
+<Video url="https://www.instagram.com/reel/POST_ID/" title="..." />
+*/}
+
+<Image src={flIsland} alt="3D scan of a W205 facelift steering wheel with round pod housings and their arms placed on it" loading="lazy" />
+*Round pods on a scan of the facelift wheel, with lengthened arms so they clear the button cover. Each part is checked on the scan before it is printed.*
+
+<Image src={pflPod} alt="3D scan of a W205 pre-facelift sport steering wheel spoke with a pod housing fitted against it" loading="lazy" />
+*A flush pod on a scan of the pre-facelift sport wheel. I haven't found pods sold for this wheel, so the mount is drawn from scratch: one drilled hole per side and an arm on the paddle-shifter screw.*
+
+## Hardware
+
+| Part | What it is |
+|---|---|
+| Right pod | 1.09" round IPS LCD (GC9A01, 240 × 240) under a knurled ring on a ball bearing; optical rotation sensing, a wire detent and a centre click |
+| Left pod | 1.47" IPS LCD (ST7789, 172 × 320) with two buttons |
+| In-wheel controller | ESP32-S3, drives both pods over FPC cables; 43 × 43 mm, 6-layer, 1.0 mm board to fit behind the airbag |
+| Gateway | ESP32-C6 with two CAN controllers for the bridge, plus a listen-only tap on the HMI CAN bus |
+| Mounts | Pod arms re-designed from scans of the OEM arm, ordered in 316L steel; housings FDM-printed for fit |
+
+The bench proof of concept used ESP32-S3 dev boards with 1.28" round LCDs in place of the pod boards.
+
+## How a mode change works
+
+1. Turning the right pod's ring sends a request over ESP-NOW: a target mode, not "one step".
+2. The gateway presses the car's drive-mode button once, the same way the console does.
+3. It waits for the car to report the new mode, then presses again until the target is reached.
+4. The pod shows the requested mode right away, and the car's reported mode wins once it arrives.
+
+The bus work behind this is in [CAN / LIN reverse engineering on the W205](/projects/w205-can-lin-reverse-engineering).
